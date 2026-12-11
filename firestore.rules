@@ -1,0 +1,600 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HARDENED PRIMITIVES
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'couragereward@gmail.com'
+      );
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) ||
+        existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // =========================================================================
+    // STANDALONE VALIDATION BLUEPRINTS
+    // =========================================================================
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['userId', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'role', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId == adminId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'displayName',
+          'planId',
+          'themePreference',
+          'vaultUsedBytes',
+          'subscriptionStatus',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'planId',
+          'themePreference',
+          'vaultUsedBytes',
+          'subscriptionStatus',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 64 &&
+        data.themePreference in ['light', 'dark', 'system'] &&
+        data.vaultUsedBytes is number && data.vaultUsedBytes >= 0 &&
+        data.subscriptionStatus in ['active', 'grace_period', 'expired', 'cancelled', 'free'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateUserInfo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'fullName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'fullName', 'role', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+        data.role == 'user' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'provider',
+          'preset',
+          'label',
+          'status',
+          'quotaBytes',
+          'usedBytes',
+          'priority',
+          'disabled',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'provider',
+          'preset',
+          'label',
+          'status',
+          'quotaBytes',
+          'usedBytes',
+          'priority',
+          'disabled',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.provider in [
+          'starter',
+          's3',
+          'mega',
+          'skyvault_paid',
+          'webdav',
+          'sftp',
+          'cloudflare_r2',
+          'backblaze_b2',
+          'storj',
+          'tigris'
+        ] &&
+        data.preset is string && data.preset.size() <= 40 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+        data.status in [
+          'awaiting_credentials',
+          'active',
+          'full',
+          'error',
+          'disabled',
+          'unavailable',
+          'connected',
+          'warning',
+          'disconnected',
+          'pending',
+          'expired',
+          'legacy'
+        ] &&
+        data.quotaBytes is number && data.quotaBytes >= 0 &&
+        data.usedBytes is number && data.usedBytes >= 0 &&
+        data.priority is int && data.priority >= 1 && data.priority <= 500 &&
+        data.disabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaultFile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'drawerSlug',
+          'provider',
+          'accountId',
+          'mimeType',
+          'sizeBytes',
+          'sha256Checksum',
+          'backupStatus',
+          'isTrashed',
+          'isChunked',
+          'chunkCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'drawerSlug',
+          'provider',
+          'accountId',
+          'mimeType',
+          'sizeBytes',
+          'sha256Checksum',
+          'backupStatus',
+          'isTrashed',
+          'isChunked',
+          'chunkCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 240 &&
+        data.drawerSlug in ['photos', 'videos', 'music', 'documents', 'other'] &&
+        data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 40 &&
+        data.accountId is string && data.accountId.size() <= 128 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 160 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 &&
+        data.sha256Checksum is string && data.sha256Checksum.size() <= 64 &&
+        data.backupStatus in ['verified', 'waiting_wifi', 'not_backed_up', 'failed'] &&
+        data.isTrashed is bool &&
+        data.isChunked is bool &&
+        data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNativeFolder(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'path', 'parentPath', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'path', 'parentPath', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 256 &&
+        data.parentPath is string && data.parentPath.size() >= 1 && data.parentPath.size() <= 256 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBackupRun(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'deviceName',
+          'windowLabel',
+          'status',
+          'filesProcessed',
+          'bytesTransferred',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'deviceName',
+          'windowLabel',
+          'status',
+          'filesProcessed',
+          'bytesTransferred',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.windowLabel is string && data.windowLabel.size() >= 1 && data.windowLabel.size() <= 60 &&
+        data.status in ['verified', 'waiting_wifi', 'failed', 'running'] &&
+        data.filesProcessed is int && data.filesProcessed >= 0 &&
+        data.bytesTransferred is number && data.bytesTransferred >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBackupExclusion(data, userId) {
+      return data.keys().hasAll(['ownerId', 'folderPath', 'reason', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'folderPath', 'reason', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.folderPath is string && data.folderPath.size() >= 1 && data.folderPath.size() <= 256 &&
+        data.folderPath.matches('^/.*$') &&
+        data.reason is string && data.reason.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecoveryJob(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'targetType',
+          'targetProvider',
+          'fileIds',
+          'fileCount',
+          'totalBytes',
+          'checksumVerified',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'targetType',
+          'targetProvider',
+          'fileIds',
+          'fileCount',
+          'totalBytes',
+          'checksumVerified',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.targetType in ['restore_to_account', 'download_pc', 'integrity_check'] &&
+        data.targetProvider is string && data.targetProvider.size() <= 40 &&
+        data.fileIds is list && data.fileIds.size() >= 1 && data.fileIds.size() <= 50 &&
+        data.fileIds[0] is string && data.fileIds[0].size() <= 128 &&
+        data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 50 &&
+        data.totalBytes is number && data.totalBytes >= 0 &&
+        data.checksumVerified is bool &&
+        data.status in ['queued', 'verifying', 'completed', 'failed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'actor', 'action', 'resourceType', 'resourceId', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'actor', 'action', 'resourceType', 'resourceId', 'createdAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId == userId &&
+        data.actor in ['user', 'svi', 'system', 'android_worker', 'admin'] &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.resourceType is string && data.resourceType.size() >= 1 && data.resourceType.size() <= 80 &&
+        data.resourceId is string && data.resourceId.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION MATCH BLOCKS
+    // =========================================================================
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin() && resource.data.role == 'admin';
+      allow create: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming(), adminId) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming(), adminId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin());
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'themePreference', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName',
+                'planId',
+                'themePreference',
+                'vaultUsedBytes',
+                'subscriptionStatus',
+                'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /private/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'profile' &&
+          isValidPrivateUserInfo(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          docId == 'profile' &&
+          isValidPrivateUserInfo(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fullName', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /cloud_accounts/{accountId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(accountId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(accountId) &&
+          isValidCloudAccount(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(accountId) &&
+          isValidCloudAccount(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().provider == existing().provider &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['label', 'quotaBytes', 'priority', 'disabled', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['label', 'status', 'quotaBytes', 'usedBytes', 'priority', 'disabled', 'updatedAt'])
+              )
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(accountId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /vault_files/{fileId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(fileId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(fileId) &&
+          isValidVaultFile(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(fileId) &&
+          isValidVaultFile(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['name', 'drawerSlug', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['isTrashed', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['provider', 'accountId', 'backupStatus', 'sizeBytes', 'sha256Checksum', 'isChunked', 'chunkCount', 'updatedAt'])
+              )
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(fileId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /native_folders/{folderId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(folderId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(folderId) &&
+          isValidNativeFolder(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(folderId) &&
+          isValidNativeFolder(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'path', 'parentPath', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(folderId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /backup_runs/{runId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(runId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(runId) &&
+          isValidBackupRun(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(runId) &&
+          isValidBackupRun(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              existing().status != 'verified' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'filesProcessed', 'bytesTransferred', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(runId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /backup_exclusions/{exclusionId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(exclusionId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(exclusionId) &&
+          isValidBackupExclusion(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(exclusionId) &&
+          isValidBackupExclusion(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['folderPath', 'reason', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(exclusionId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /recovery_jobs/{jobId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(jobId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(jobId) &&
+          isValidRecoveryJob(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(jobId) &&
+          isValidRecoveryJob(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().fileIds == existing().fileIds &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              existing().status != 'completed' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['checksumVerified', 'status', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(jobId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /audit_logs/{logId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(userId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isValidAuditLog(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          hasParentUser(userId) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isAdmin() &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          isValidAuditLog(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['action']);
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(logId);
+      }
+    }
+  }
+}

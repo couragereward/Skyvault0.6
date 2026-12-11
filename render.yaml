@@ -1,0 +1,50 @@
+# Sky Vault Backend Service (Render Blueprint)
+# Pair with Vercel frontend (set VITE_API_BASE_URL on Vercel to this service's URL).
+# Note: Persistent Disk below requires a paid Render Web Service plan (e.g. starter);
+# for free-tier smoke tests, remove the disk block and SKYVAULT_DATA_DIR (storage will reset on restart).
+services:
+  - type: web
+    name: sky-vault-api
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: skyvault-data
+      mountPath: /var/data
+      sizeGB: 20
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: SKYVAULT_DATA_DIR
+        value: /var/data
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: ADMIN_ACCESS_PASSWORD
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: FLUTTERWAVE_SECRET_KEY
+        sync: false
+      - key: FLUTTERWAVE_WEBHOOK_HASH
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

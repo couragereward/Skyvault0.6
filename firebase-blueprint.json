@@ -1,0 +1,542 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator allowlist record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified administrator email address.",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Fixed administrator role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin entry was created."
+        }
+      },
+      "required": ["userId", "email", "role", "createdAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-PII workspace profile and quota state for a Sky Vault user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "planId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "vaultUsedBytes": {
+          "type": "number"
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["active", "grace_period", "expired", "cancelled", "free"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "planId",
+        "themePreference",
+        "vaultUsedBytes",
+        "subscriptionStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII profile record strictly restricted to owner or admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "fullName", "role", "createdAt", "updatedAt"]
+    },
+    "CloudAccountMetadata": {
+      "title": "CloudAccountMetadata",
+      "description": "Safe non-secret metadata for a connected pooled cloud storage slot.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "starter",
+            "s3",
+            "mega",
+            "skyvault_paid",
+            "webdav",
+            "sftp",
+            "cloudflare_r2",
+            "backblaze_b2",
+            "storj",
+            "tigris"
+          ]
+        },
+        "preset": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "awaiting_credentials",
+            "active",
+            "full",
+            "error",
+            "disabled",
+            "unavailable",
+            "connected",
+            "warning",
+            "disconnected",
+            "pending",
+            "expired",
+            "legacy"
+          ]
+        },
+        "quotaBytes": {
+          "type": "number"
+        },
+        "usedBytes": {
+          "type": "number"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "provider",
+        "preset",
+        "label",
+        "status",
+        "quotaBytes",
+        "usedBytes",
+        "priority",
+        "disabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultFileMetadata": {
+      "title": "VaultFileMetadata",
+      "description": "Metadata index record for a file stored across Sky Vault drawers or pooled drives.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "drawerSlug": {
+          "type": "string",
+          "enum": ["photos", "videos", "music", "documents", "other"]
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "sha256Checksum": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "backupStatus": {
+          "type": "string",
+          "enum": ["verified", "waiting_wifi", "not_backed_up", "failed"]
+        },
+        "isTrashed": {
+          "type": "boolean"
+        },
+        "isChunked": {
+          "type": "boolean"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "drawerSlug",
+        "provider",
+        "accountId",
+        "mimeType",
+        "sizeBytes",
+        "sha256Checksum",
+        "backupStatus",
+        "isTrashed",
+        "isChunked",
+        "chunkCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NativeFolderMetadata": {
+      "title": "NativeFolderMetadata",
+      "description": "Folder hierarchy entry inside native Sky Vault storage.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "parentPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "path", "parentPath", "createdAt", "updatedAt"]
+    },
+    "BackupRunMetadata": {
+      "title": "BackupRunMetadata",
+      "description": "Lossless backup verification run record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "windowLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["verified", "waiting_wifi", "failed", "running"]
+        },
+        "filesProcessed": {
+          "type": "integer"
+        },
+        "bytesTransferred": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deviceName",
+        "windowLabel",
+        "status",
+        "filesProcessed",
+        "bytesTransferred",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BackupExclusionMetadata": {
+      "title": "BackupExclusionMetadata",
+      "description": "Folder exclusion rule for scheduled lossless backups.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "folderPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^/.*$"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "folderPath", "reason", "createdAt", "updatedAt"]
+    },
+    "RecoveryJobMetadata": {
+      "title": "RecoveryJobMetadata",
+      "description": "Checksum-verified recovery job manifest record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["restore_to_account", "download_pc", "integrity_check"]
+        },
+        "targetProvider": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "fileIds": {
+          "type": "array"
+        },
+        "fileCount": {
+          "type": "integer"
+        },
+        "totalBytes": {
+          "type": "number"
+        },
+        "checksumVerified": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "verifying", "completed", "failed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "targetType",
+        "targetProvider",
+        "fileIds",
+        "fileCount",
+        "totalBytes",
+        "checksumVerified",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Append-only security and workspace activity log entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actor": {
+          "type": "string",
+          "enum": ["user", "svi", "system", "android_worker", "admin"]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "resourceType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "resourceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "actor", "action", "resourceType", "resourceId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Trusted administrator records."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPublicProfile"
+      },
+      "description": "Non-PII workspace profile and quota state for each user."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateProfile"
+      },
+      "description": "Isolated user PII (email, full name) strictly restricted to owner or admin."
+    },
+    "/users/{userId}/cloud_accounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/CloudAccountMetadata"
+      },
+      "description": "Non-secret metadata for connected pooled storage accounts."
+    },
+    "/users/{userId}/vault_files/{fileId}": {
+      "schema": {
+        "$ref": "#/entities/VaultFileMetadata"
+      },
+      "description": "User-scoped file metadata index across drawers and pooled storage."
+    },
+    "/users/{userId}/native_folders/{folderId}": {
+      "schema": {
+        "$ref": "#/entities/NativeFolderMetadata"
+      },
+      "description": "User-scoped native Sky Vault folder hierarchy."
+    },
+    "/users/{userId}/backup_runs/{runId}": {
+      "schema": {
+        "$ref": "#/entities/BackupRunMetadata"
+      },
+      "description": "User-scoped lossless backup execution runs."
+    },
+    "/users/{userId}/backup_exclusions/{exclusionId}": {
+      "schema": {
+        "$ref": "#/entities/BackupExclusionMetadata"
+      },
+      "description": "User-scoped folder backup exclusion rules."
+    },
+    "/users/{userId}/recovery_jobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/RecoveryJobMetadata"
+      },
+      "description": "User-scoped recovery verification manifests."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AuditLogEntry"
+      },
+      "description": "Append-only user activity and security audit logs."
+    }
+  }
+}
